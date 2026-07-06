@@ -1,5 +1,9 @@
 # VoHive Release
 
+[![Docker Image Version](https://img.shields.io/docker/v/orsoman/vohive?sort=semver&logo=docker)](https://hub.docker.com/r/orsoman/vohive)
+[![Docker Pulls](https://img.shields.io/docker/pulls/orsoman/vohive?logo=docker)](https://hub.docker.com/r/orsoman/vohive)
+[![Docker Image Size](https://img.shields.io/docker/image-size/orsoman/vohive/latest?logo=docker)](https://hub.docker.com/r/orsoman/vohive)
+
 本地分发仓库：二进制发布资产（见 `release/`）、安装脚本和运维文档。安装脚本直接使用仓库内二进制，无需联网下载。
 
 # 项目源码

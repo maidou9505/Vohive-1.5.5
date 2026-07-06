@@ -53,3 +53,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # 将 DOCKERHUB.md 同步为 Docker Hub 仓库页面描述（含 GitHub 链接与部署说明）
+      # 失败不阻断镜像发布（如 token 权限不足，可改用账户密码 secret）
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@v4
+        continue-on-error: true
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
+          short-description: "VoHive 高通 4G/5G 模组一体化测试平台（多架构镜像）"
+          readme-filepath: ./DOCKERHUB.md
