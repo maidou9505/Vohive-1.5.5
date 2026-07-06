@@ -157,6 +157,25 @@ assert_contains "$install_openwrt_output" "init.d/vohive"
 install_bash_output="$(run_install_case bash none --no-systemd)"
 assert_contains "$install_bash_output" "手动启动命令"
 
+# 缺少必要命令（如 install）时依赖自检应明确报错
+depcheck_case="$TMP_ROOT/install-depcheck"
+depcheck_release="$depcheck_case/release"
+depcheck_bin="$depcheck_case/bin"
+make_release_dir "$depcheck_release" amd64
+# 构造一个不含 install 的最小 PATH：仅链入自检所需命令（排除 install）
+mkdir -p "$depcheck_bin"
+for c in uname mktemp id mkdir chmod cp rm sed basename dirname tr cat sh; do
+  real="$(command -v "$c" 2>/dev/null || true)"
+  [ -n "$real" ] && ln -sf "$real" "$depcheck_bin/$c"
+done
+depcheck_output="$(env -i \
+  PATH="$depcheck_bin" \
+  VOHIVE_INSTALL_ROOT="$depcheck_case/opt/vohive" \
+  VOHIVE_RELEASE_DIR="$depcheck_release" \
+  sh "$REPO_DIR/install.sh" --dry-run --no-systemd 2>&1 || true)"
+assert_contains "$depcheck_output" "缺少必要命令"
+assert_contains "$depcheck_output" "coreutils-install"
+
 # 缺少匹配架构的本地二进制时应明确报错（不再联网下载）
 missing_bin_case="$TMP_ROOT/install-missing"
 missing_release="$missing_bin_case/release"

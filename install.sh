@@ -65,9 +65,24 @@ run_root() {
   fi
 }
 
-need_cmd() {
-  if ! command -v "$1" >/dev/null 2>&1; then
-    err "缺少命令: $1"
+# 启动前依赖自检：一次性检查脚本运行所需的全部命令，缺失时集中报错
+check_dependencies() {
+  missing=""
+  for cmd in uname mktemp id install mkdir chmod cp rm sed basename dirname tr cat; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      missing="${missing} ${cmd}"
+    fi
+  done
+
+  if [ -n "${missing}" ]; then
+    err "缺少必要命令:${missing}"
+    err "请先安装缺失的命令后再运行安装脚本。"
+    case " ${missing} " in
+      *" install "*)
+        err "OpenWrt / iStoreOS 精简系统常缺 install，可执行:"
+        err "  opkg update && opkg install coreutils-install"
+        ;;
+    esac
     exit 1
   fi
 }
@@ -265,8 +280,7 @@ locate_local_binary() {
 main() {
   parse_args "$@"
 
-  need_cmd uname
-  need_cmd mktemp
+  check_dependencies
 
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
   if [ "${os}" != "linux" ]; then
