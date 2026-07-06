@@ -72,9 +72,7 @@ echo 'AT+QCFG="usbnet",0;+CFUN=1,1' | sudo socat - /dev/ttyUSB2,crnl
 - `AT+CFUN=1,1`：重启模组
 - `/dev/ttyUSB2` 只是示例，实际 AT 口请按你的设备调整
 
-## 四、部署方式一：本地安装
-
-本仓库为本地分发：二进制已随仓库放在 `release/` 目录，安装脚本直接使用本地二进制，**无需联网下载**。
+## 四、安装部署
 
 ### 1. 获取本仓库
 
@@ -119,6 +117,10 @@ sh install.sh --dry-run
 sudo sh uninstall.sh
 ```
 
+### 3. 访问后台
+
+安装完成后用浏览器打开 `http://<设备IP>:7575`（安装脚本结束时也会打印可用的访问链接）。默认 Web 账号密码：`admin / admin`。
+
 
 ## 默认安装目录（便携部署）
 
@@ -128,68 +130,7 @@ sudo sh uninstall.sh
 - 日志目录：`/opt/vohive/logs`
 
 
-## 五、部署方式二：Docker / Docker Compose
-
-### 1. 创建目录
-
-```bash
-mkdir -p vohive/{config,data,logs}
-cd vohive
-```
-
-### 2. 创建配置文件
-
-新建 `config/config.yaml`：
-
-```yaml
-server:
-  port: 7575
-  debug: false
-
-web:
-  username: admin
-  password: admin123
-```
-
-### 3. 创建 `docker-compose.yml`
-
-```yaml
-services:
-  vohive:
-    image: iniwex/vohive:latest
-    container_name: vohive
-    restart: unless-stopped
-    network_mode: host
-    privileged: true
-    volumes:
-      - ./config:/app/config
-      - ./data:/app/data
-      - ./logs:/app/logs
-    environment:
-      - TZ=Asia/Shanghai
-      - CONFIG_PATH=/app/config/config.yaml
-    devices:
-      - /dev:/dev
-```
-
-### 4. 启动
-
-```bash
-docker compose up -d
-```
-
-
-### 5. 访问后台
-
-```text
-http://你的服务器IP:7575
-```
-注意：
-
-- Docker 部署下AT模式也要关闭宿主机 `ModemManager`
-- 这里用了 `privileged`、`/dev` 透传和 `host network`，这是因为程序需要直接接管模组设备
-
-## 六、机器人常用命令
+## 五、机器人常用命令
 
 - `/list`：查看设备列表
 - `/sms 设备ID`：查看最近短信
@@ -199,7 +140,7 @@ http://你的服务器IP:7575
 - `/switch 设备ID 序号或 ICCID`：切换 eSIM profile
 - `/vocall 设备ID 号码`：发起 VoWiFi 模拟呼叫
 
-## 七、补充说明
+## 六、补充说明
 
 - VoWiFi 不是只要有网就一定能用，还取决于运营商、号码状态和网络环境要求
 - 本程序已禁止国内运营商卡发起VoWifi，请遵纪守法。
@@ -217,11 +158,3 @@ http://你的服务器IP:7575
 ![image](https://cdn.nodeimage.com/i/P7BpZu8fF98622Q3VCZlafg4aBHVM8Qu.png)
 
 ![image](https://cdn.nodeimage.com/i/X5Ps5w9AHo1Qas6DDsnxYnbrfYcVhAfV.png)
-
-### 发布频道：
-
-https://t.me/vohive_channel
-
-### 交流群：
-
-https://t.me/vohive
