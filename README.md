@@ -130,7 +130,33 @@ sudo sh uninstall.sh
 - 日志目录：`/opt/vohive/logs`
 
 
-## 五、机器人常用命令
+## 五、Docker 部署（可选）
+
+适合已装好 Docker 的系统（如 iStoreOS）。镜像使用 `release/` 内的**静态二进制**本地构建，`amd64 / arm64 / armv7` 通用，构建时按当前架构自动选取。
+
+### 1. 构建并启动
+
+```sh
+git clone https://github.com/Orson-Yan/Vohive-155.git
+cd Vohive-155
+docker compose up -d --build
+```
+
+`docker-compose.yml` 默认已开启 `network_mode: host`、`privileged` 和 `/dev` 直通，因此模组的网络接口与 `ttyUSB*` / `cdc-wdm*` 控制口对容器可见，并支持热插拔。
+
+### 2. 访问后台
+
+浏览器打开 `http://<设备IP>:7575`，默认账号密码 `admin / admin`。配置持久化在 `./config`，数据在 `./data`。
+
+### 3. 多架构构建（可选）
+
+在目标机器上原生 `build` 即可自动匹配架构。如需一次性构建多平台镜像并推送到镜像仓库：
+
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 -t <你的仓库>/vohive:latest --push .
+```
+
+## 六、机器人常用命令
 
 - `/list`：查看设备列表
 - `/sms 设备ID`：查看最近短信
@@ -140,7 +166,7 @@ sudo sh uninstall.sh
 - `/switch 设备ID 序号或 ICCID`：切换 eSIM profile
 - `/vocall 设备ID 号码`：发起 VoWiFi 模拟呼叫
 
-## 六、补充说明
+## 七、补充说明
 
 - VoWiFi 不是只要有网就一定能用，还取决于运营商、号码状态和网络环境要求
 - 本程序已禁止国内运营商卡发起VoWifi，请遵纪守法。

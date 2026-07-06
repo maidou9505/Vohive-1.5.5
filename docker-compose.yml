@@ -1,0 +1,19 @@
+services:
+  vohive:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vohive:local
+    container_name: vohive
+    restart: unless-stopped
+    # 直接使用宿主网络：USB 网卡 / 模组拨号接口(usb0 等)对容器可见
+    network_mode: host
+    # 直通模组设备：privileged + /dev 挂载，支持 ttyUSB* / cdc-wdm* 及热插拔
+    privileged: true
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - /dev:/dev
+    environment:
+      - TZ=Asia/Shanghai

@@ -1,0 +1,8 @@
+.git
+docs
+tests
+systemd
+versions.json
+uninstall.sh
+install.sh
+README.md
