@@ -38,77 +38,22 @@ else
 fi
 EOF
 
-  cat >"$fakebin/curl" <<'EOF'
-#!/bin/sh
-out=""
-last=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -o)
-      out="$2"
-      shift 2
-      ;;
-    *)
-      last="$1"
-      shift
-      ;;
-  esac
-done
-case "$last" in
-  *"/releases/latest")
-    if [ -n "$out" ]; then
-      printf '{"tag_name":"v9.9.9"}\n' >"$out"
-    else
-      printf '{"tag_name":"v9.9.9"}\n'
-    fi
-    ;;
-  *"vohive_v9.9.9_linux_"*)
-    printf '#!/bin/sh\nexit 0\n' >"$out"
-    ;;
-  *)
-    printf 'unexpected curl url: %s\n' "$last" >&2
-    exit 1
-    ;;
-esac
-EOF
-
-  cat >"$fakebin/wget" <<'EOF'
-#!/bin/sh
-out=""
-url=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -O)
-      out="$2"
-      shift 2
-      ;;
-    *)
-      url="$1"
-      shift
-      ;;
-  esac
-done
-case "$url" in
-  *"/releases/latest")
-    printf '{"tag_name":"v9.9.9"}\n' >"$out"
-    ;;
-  *"vohive_v9.9.9_linux_"*)
-    printf '#!/bin/sh\nexit 0\n' >"$out"
-    ;;
-  *)
-    printf 'unexpected wget url: %s\n' "$url" >&2
-    exit 1
-    ;;
-esac
-EOF
-
   cat >"$fakebin/systemctl" <<'EOF'
 #!/bin/sh
 printf 'systemctl %s\n' "$*" >&2
 exit 0
 EOF
 
-  chmod +x "$fakebin/uname" "$fakebin/id" "$fakebin/curl" "$fakebin/wget" "$fakebin/systemctl"
+  chmod +x "$fakebin/uname" "$fakebin/id" "$fakebin/systemctl"
+}
+
+# 生成一个本地 release 目录，内含匹配当前架构的伪二进制
+make_release_dir() {
+  release_dir="$1"
+  arch="${2:-amd64}"
+  mkdir -p "$release_dir"
+  printf '#!/bin/sh\nexit 0\n' >"$release_dir/vohive_v9.9.9_linux_$arch"
+  chmod +x "$release_dir/vohive_v9.9.9_linux_$arch"
 }
 
 run_install_case() {
@@ -118,8 +63,10 @@ run_install_case() {
   case_dir="$TMP_ROOT/install-$shell_name-$platform"
   fakebin="$case_dir/fakebin"
   root_dir="$case_dir/root"
+  release_dir="$case_dir/release"
   mkdir -p "$root_dir"
   make_fakebin "$fakebin"
+  make_release_dir "$release_dir" amd64
 
   openwrt_release="$case_dir/openwrt_release"
   procd_path="$case_dir/procd"
@@ -145,6 +92,7 @@ run_install_case() {
   env \
     PATH="$fakebin:$PATH" \
     VOHIVE_INSTALL_ROOT="$root_dir/opt/vohive" \
+    VOHIVE_RELEASE_DIR="$release_dir" \
     VOHIVE_OPENWRT_RELEASE_FILE="$openwrt_release" \
     VOHIVE_PROCD_PATH="$procd_path" \
     VOHIVE_SYSTEMD_RUN_DIR="$systemd_dir/active" \
@@ -208,6 +156,19 @@ assert_contains "$install_openwrt_output" "init.d/vohive"
 
 install_bash_output="$(run_install_case bash none --no-systemd)"
 assert_contains "$install_bash_output" "手动启动命令"
+
+# 缺少匹配架构的本地二进制时应明确报错（不再联网下载）
+missing_bin_case="$TMP_ROOT/install-missing"
+missing_release="$missing_bin_case/release"
+missing_fakebin="$missing_bin_case/fakebin"
+mkdir -p "$missing_release"
+make_fakebin "$missing_fakebin"
+missing_output="$(env \
+  PATH="$missing_fakebin:$PATH" \
+  VOHIVE_INSTALL_ROOT="$missing_bin_case/opt/vohive" \
+  VOHIVE_RELEASE_DIR="$missing_release" \
+  sh "$REPO_DIR/install.sh" --dry-run --no-systemd 2>&1 || true)"
+assert_contains "$missing_output" "未找到匹配当前架构"
 
 uninstall_systemd_output="$(run_uninstall_case sh systemd --purge)"
 assert_contains "$uninstall_systemd_output" "systemctl disable vohive"

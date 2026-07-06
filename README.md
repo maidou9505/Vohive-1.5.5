@@ -1,6 +1,6 @@
 # VoHive Release
 
-公开分发仓库：提供二进制发布资产、安装脚本和运维文档。
+本地分发仓库：二进制发布资产（见 `release/`）、安装脚本和运维文档。安装脚本直接使用仓库内二进制，无需联网下载。
 
 # 项目源码
 https://github.com/iniwex5/vohive
@@ -72,32 +72,51 @@ echo 'AT+QCFG="usbnet",0;+CFUN=1,1' | sudo socat - /dev/ttyUSB2,crnl
 - `AT+CFUN=1,1`：重启模组
 - `/dev/ttyUSB2` 只是示例，实际 AT 口请按你的设备调整
 
-## 四、部署方式一：一键安装
+## 四、部署方式一：本地安装
+
+本仓库为本地分发：二进制已随仓库放在 `release/` 目录，安装脚本直接使用本地二进制，**无需联网下载**。
+
+### 1. 获取本仓库
+
+```sh
+git clone https://github.com/Orson-Yan/Vohive-155.git
+cd Vohive-155
+```
+
+> 若无法使用 git，也可在仓库页面 `Code → Download ZIP` 下载后解压，进入解压目录。
+
+### 2. 运行安装脚本
 
 Linux / OpenWrt：
 
 ```sh
-wget -O - https://raw.githubusercontent.com/iniwex5/vohive-release/master/install.sh | sh
+sudo sh install.sh
 ```
 
-说明：旧的 `curl -fsSL ... | bash` 方式仍然兼容。
+脚本会自动识别当前架构（amd64 / arm64 / armv7），从 `release/` 目录选取对应二进制安装，并注册 systemd 或 OpenWrt procd 服务。
 
-指定版本：
+指定二进制文件（可选，默认自动匹配）：
 
 ```sh
-wget -O - https://raw.githubusercontent.com/iniwex5/vohive-release/master/install.sh | sh -s -- --version v1.5.3
+sudo sh install.sh --local ./release/vohive_v1.5.5-10-gf9eb85d_linux_amd64
 ```
 
-仅安装二进制（跳过自动服务注册，兼容旧参数名 `--no-systemd`）：
+仅安装二进制（跳过自动服务注册）：
 
 ```sh
-wget -O - https://raw.githubusercontent.com/iniwex5/vohive-release/master/install.sh | sh -s -- --no-systemd
+sudo sh install.sh --no-systemd
+```
+
+预览将执行的操作（不实际改动系统）：
+
+```sh
+sh install.sh --dry-run
 ```
 
 卸载：
 
 ```sh
-wget -O - https://raw.githubusercontent.com/iniwex5/vohive-release/master/uninstall.sh | sh
+sudo sh uninstall.sh
 ```
 
 

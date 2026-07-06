@@ -1,15 +1,15 @@
 #!/bin/sh
 set -eu
 
-REPO="${VOHIVE_RELEASE_REPO:-6mb/vohive-release}"
-CHANNEL="${VOHIVE_RELEASE_CHANNEL:-stable}"
-VERSION=""
 NO_SYSTEMD=0
 DRY_RUN=0
 FORCE=0
 LOCAL_BINARY=""
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+# 本地二进制查找目录（默认仓库内 release/，可用环境变量覆盖）
+RELEASE_DIR="${VOHIVE_RELEASE_DIR:-${SCRIPT_DIR}/release}"
 
 ROOT_DIR="${VOHIVE_INSTALL_ROOT:-/opt/vohive}"
 INSTALL_DIR="${ROOT_DIR}/bin"
@@ -24,7 +24,6 @@ OPENWRT_RELEASE_FILE="${VOHIVE_OPENWRT_RELEASE_FILE:-/etc/openwrt_release}"
 PROCD_PATH="${VOHIVE_PROCD_PATH:-/sbin/procd}"
 SYSTEMD_RUN_DIR="${VOHIVE_SYSTEMD_RUN_DIR:-/run/systemd/system}"
 
-DOWNLOAD_CMD=""
 TMP_DIR=""
 ACTIVE_PLATFORM="none"
 
@@ -34,12 +33,14 @@ err() { printf '[vohive-install] 错误: %s\n' "$*" >&2; }
 usage() {
   cat <<USAGE
 用法: install.sh [选项]
-  --version <vX.Y.Z|latest|stable>
-  --channel <stable|latest>
-  --local <path>     使用本地二进制文件安装（跳过联网下载）
-  --no-systemd
-  --dry-run
-  --force
+
+本脚本为本地安装：直接使用仓库 release/ 目录内的二进制，不联网下载。
+
+  --local <path>     指定本地二进制文件（默认自动从 release/ 目录匹配当前架构）
+  --no-systemd       仅安装二进制，跳过服务注册
+  --dry-run          仅打印将执行的操作，不实际改动系统
+  --force            覆盖已存在的配置文件
+  -h, --help         显示本帮助
 USAGE
 }
 
@@ -71,81 +72,9 @@ need_cmd() {
   fi
 }
 
-need_download_cmd() {
-  if command -v curl >/dev/null 2>&1; then
-    DOWNLOAD_CMD="curl"
-    return 0
-  fi
-  if command -v wget >/dev/null 2>&1; then
-    DOWNLOAD_CMD="wget"
-    return 0
-  fi
-  err "缺少下载命令: 需要 curl 或 wget"
-  exit 1
-}
-
-download_to() {
-  url="$1"
-  dest="$2"
-  if [ "${DOWNLOAD_CMD}" = "curl" ]; then
-    curl -fsSL "$url" -o "$dest"
-  else
-    wget -q -O "$dest" "$url"
-  fi
-}
-
-fetch_text() {
-  url="$1"
-  tmp_file="${TMP_DIR}/fetch.txt"
-  download_to "$url" "$tmp_file"
-  cat "$tmp_file"
-}
-
-resolve_version() {
-  requested="$1"
-
-  if [ -z "${requested}" ]; then
-    requested="${CHANNEL}"
-  fi
-
-  case "${requested}" in
-    latest|stable)
-      api_url="https://api.github.com/repos/${REPO}/releases/latest"
-      latest_json="$(fetch_text "${api_url}")"
-      resolved="$(printf '%s\n' "${latest_json}" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
-      if [ -z "${resolved}" ]; then
-        err "无法从 GitHub API 获取最新 Release 版本号。"
-        exit 1
-      fi
-      printf '%s\n' "${resolved}"
-      ;;
-    *)
-      printf '%s\n' "${requested}"
-      ;;
-  esac
-}
-
 parse_args() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --version)
-        if [ "$#" -lt 2 ]; then
-          err "--version 缺少参数"
-          usage
-          exit 1
-        fi
-        VERSION="$2"
-        shift 2
-        ;;
-      --channel)
-        if [ "$#" -lt 2 ]; then
-          err "--channel 缺少参数"
-          usage
-          exit 1
-        fi
-        CHANNEL="$2"
-        shift 2
-        ;;
       --local)
         if [ "$#" -lt 2 ]; then
           err "--local 缺少参数"
@@ -316,6 +245,23 @@ print_access_info() {
   done
 }
 
+# 定位本地二进制：优先 --local，其次自动在 release/ 目录（再退到脚本目录）匹配当前架构
+locate_local_binary() {
+  arch="$1"
+  if [ -n "${LOCAL_BINARY}" ]; then
+    return 0
+  fi
+  for candidate in \
+    "${RELEASE_DIR}"/vohive_*_linux_"${arch}" \
+    "${SCRIPT_DIR}"/vohive_*_linux_"${arch}"; do
+    if [ -f "${candidate}" ]; then
+      LOCAL_BINARY="${candidate}"
+      return 0
+    fi
+  done
+  return 0
+}
+
 main() {
   parse_args "$@"
 
@@ -333,46 +279,26 @@ main() {
 
   arch="$(detect_arch)"
 
-  # 未显式指定 --local 时，尝试在脚本所在目录自动识别匹配当前架构的本地二进制
+  locate_local_binary "${arch}"
+
   if [ -z "${LOCAL_BINARY}" ]; then
-    for candidate in "${SCRIPT_DIR}"/vohive_*_linux_"${arch}"; do
-      if [ -f "${candidate}" ]; then
-        LOCAL_BINARY="${candidate}"
-        break
-      fi
-    done
+    err "未找到匹配当前架构(${arch})的本地二进制。"
+    err "请确认 ${RELEASE_DIR}/ 目录下存在 vohive_*_linux_${arch}，"
+    err "或使用 --local <path> 显式指定二进制路径。"
+    exit 1
   fi
 
-  if [ -n "${LOCAL_BINARY}" ]; then
-    if [ ! -f "${LOCAL_BINARY}" ]; then
-      err "本地二进制文件不存在: ${LOCAL_BINARY}"
-      exit 1
-    fi
-    extracted="${LOCAL_BINARY}"
-    resolved_version="$(basename "${LOCAL_BINARY}" | sed -n 's/^vohive_\(.*\)_linux_'"${arch}"'$/\1/p')"
-    [ -n "${resolved_version}" ] || resolved_version="local"
-    log "使用本地二进制: ${LOCAL_BINARY}"
-    log "已解析版本: ${resolved_version}"
-    chmod +x "${extracted}" 2>/dev/null || true
-  else
-    need_download_cmd
-    resolved_version="$(resolve_version "${VERSION}")"
-    asset="vohive_${resolved_version}_linux_${arch}"
-    base="https://github.com/${REPO}/releases/download/${resolved_version}"
-    downloaded="${TMP_DIR}/${asset}"
-    extracted="${downloaded}"
-
-    log "已解析版本: ${resolved_version}"
-    log "正在下载二进制: ${base}/${asset}"
-
-    download_to "${base}/${asset}" "${downloaded}"
-    chmod +x "${downloaded}"
-
-    if [ ! -f "${extracted}" ]; then
-      err "下载的二进制文件不存在"
-      exit 1
-    fi
+  if [ ! -f "${LOCAL_BINARY}" ]; then
+    err "本地二进制文件不存在: ${LOCAL_BINARY}"
+    exit 1
   fi
+
+  extracted="${LOCAL_BINARY}"
+  resolved_version="$(basename "${LOCAL_BINARY}" | sed -n 's/^vohive_\(.*\)_linux_'"${arch}"'$/\1/p')"
+  [ -n "${resolved_version}" ] || resolved_version="local"
+  log "使用本地二进制: ${LOCAL_BINARY}"
+  log "已解析版本: ${resolved_version}"
+  chmod +x "${extracted}" 2>/dev/null || true
 
   if [ -x "${BIN_PATH}" ]; then
     log "检测到已安装版本，备份到: ${BACKUP_PATH}"
