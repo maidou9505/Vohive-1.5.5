@@ -132,29 +132,45 @@ sudo sh uninstall.sh
 
 ## 五、Docker 部署（可选）
 
-适合已装好 Docker 的系统（如 iStoreOS）。镜像使用 `release/` 内的**静态二进制**本地构建，`amd64 / arm64 / armv7` 通用，构建时按当前架构自动选取。
+镜像已发布到 Docker Hub：**`orsoman/vohive`**，支持 `amd64 / arm64 / armv7`，由 GitHub Actions 自动多架构构建。适合已装好 Docker 的系统（如 iStoreOS）。
 
-### 1. 构建并启动
+### 方式一：直接使用发布镜像（推荐）
+
+```sh
+docker run -d --name vohive \
+  --network host --privileged \
+  -v /dev:/dev \
+  -v "$PWD/config:/app/config" \
+  -v "$PWD/data:/app/data" \
+  -v "$PWD/logs:/app/logs" \
+  --restart unless-stopped \
+  orsoman/vohive:latest
+```
+
+或使用仓库内的 `docker-compose.yml`（已配好网络与设备直通）：
 
 ```sh
 git clone https://github.com/Orson-Yan/Vohive-155.git
 cd Vohive-155
-docker compose up -d --build
+docker compose up -d
 ```
 
-`docker-compose.yml` 默认已开启 `network_mode: host`、`privileged` 和 `/dev` 直通，因此模组的网络接口与 `ttyUSB*` / `cdc-wdm*` 控制口对容器可见，并支持热插拔。
+`docker-compose.yml` 默认开启 `network_mode: host`、`privileged` 和 `/dev` 直通，因此模组的网络接口与 `ttyUSB*` / `cdc-wdm*` 控制口对容器可见，并支持热插拔。
 
-### 2. 访问后台
+### 方式二：本地构建
 
-浏览器打开 `http://<设备IP>:7575`，默认账号密码 `admin / admin`。配置持久化在 `./config`，数据在 `./data`。
-
-### 3. 多架构构建（可选）
-
-在目标机器上原生 `build` 即可自动匹配架构。如需一次性构建多平台镜像并推送到镜像仓库：
+不想用发布镜像、或改动了内容时，在仓库目录执行：
 
 ```sh
-docker buildx build --platform linux/amd64,linux/arm64 -t <你的仓库>/vohive:latest --push .
+docker build -t orsoman/vohive:latest .
+docker compose up -d
 ```
+
+构建时按当前架构自动从 `release/` 选取对应的静态二进制。
+
+### 访问后台
+
+浏览器打开 `http://<设备IP>:7575`，默认账号密码 `admin / admin`。配置持久化在 `./config`，数据在 `./data`。
 
 ## 六、机器人常用命令
 

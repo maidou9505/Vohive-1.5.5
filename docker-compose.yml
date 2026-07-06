@@ -1,9 +1,10 @@
 services:
   vohive:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: vohive:local
+    image: orsoman/vohive:latest
+    # 本地构建（可选）：取消下面注释并执行 `docker compose up -d --build`
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
     container_name: vohive
     restart: unless-stopped
     # 直接使用宿主网络：USB 网卡 / 模组拨号接口(usb0 等)对容器可见
