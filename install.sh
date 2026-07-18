@@ -1,14 +1,22 @@
 #!/bin/sh
 set -eu
 
+# 是否跳过服务注册
 NO_SYSTEMD=0
+# 是否仅模拟执行（不修改系统）
 DRY_RUN=0
+# 是否强制覆盖已有配置文件
 FORCE=0
+# 手动指定本地二进制文件路径
 LOCAL_BINARY=""
 
+# 获取脚本自身所在目录
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 # 本地二进制查找目录（默认仓库内 release/，可用环境变量覆盖）
+# 语法规则 ${A:-B}
+# 如果环境变量 VOHIVE_RELEASE_DIR 存在且不为空 → 取值 A
+# 如果变量未定义 / 为空 → 自动使用 B 作为默认值
 RELEASE_DIR="${VOHIVE_RELEASE_DIR:-${SCRIPT_DIR}/release}"
 
 ROOT_DIR="${VOHIVE_INSTALL_ROOT:-/opt/vohive}"
@@ -87,6 +95,8 @@ check_dependencies() {
   fi
 }
 
+# 解析启动参数
+# 不开启强制覆盖配置、不跳过服务、不模拟运行、不指定本地二进制文件
 parse_args() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -260,23 +270,31 @@ print_access_info() {
   done
 }
 
+# 查找离线二进制
 # 定位本地二进制：优先 --local，其次自动在 release/ 目录（再退到脚本目录）匹配当前架构
 locate_local_binary() {
+  
   arch="$1"
+  # 分支1：如果用户手动通过--local指定了二进制文件，直接退出，无需检索
   if [ -n "${LOCAL_BINARY}" ]; then
     return 0
   fi
+  
+  # 循环遍历2个候选目录，优先匹配RELEASE_DIR，其次匹配脚本根目录
   for candidate in \
     "${RELEASE_DIR}"/vohive_*_linux_"${arch}" \
     "${SCRIPT_DIR}"/vohive_*_linux_"${arch}"; do
+    # 判断当前匹配到的路径是否是真实存在的文件
     if [ -f "${candidate}" ]; then
+      # 找到对应二进制，覆盖全局变量
       LOCAL_BINARY="${candidate}"
+      # 找到后立刻退出函数，不再检索后续目录
       return 0
     fi
   done
   return 0
 }
-
+# hhsss
 main() {
   parse_args "$@"
 
