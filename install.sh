@@ -294,7 +294,8 @@ locate_local_binary() {
   done
   return 0
 }
-# hhsss
+
+# 主程序入口
 main() {
   parse_args "$@"
 
