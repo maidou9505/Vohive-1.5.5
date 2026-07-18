@@ -81,7 +81,7 @@ echo 'AT+QCFG="usbnet",0;+CFUN=1,1' | sudo socat - /dev/ttyUSB2,crnl
 ### 1. 获取本仓库
 
 ```sh
-git clone https://github.com/Orson-Yan/Vohive-155.git
+git clone https://github.com/maidou9505/Vohive-1.5.5.git
 cd Vohive-155
 ```
 
